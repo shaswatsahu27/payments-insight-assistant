@@ -46,7 +46,9 @@ Rules:
 - 'Failure rate' means the percentage of rows where status == 'failed', rounded to 1 decimal.
 - After .mean(), .sum() or .count() the result is a plain number. Do not chain pandas methods on it. Use * 100 and round(..., 1) instead of .mul() or .round().
 - For a specific day, compare df['timestamp'].dt.date with pd.to_datetime('YYYY-MM-DD').date().
-- If the question cannot be answered from these columns, output exactly: UNANSWERABLE
+- If the question cannot be answered from these columns, output exactly.
+- Phrases like "fails the most", "highest failure", "worst" or "most reliable" mean the highest or lowest failure RATE (percentage), not the number of failures, unless the question says "number of", "count" or "how many".
+- When ranking groups, return a DataFrame with columns failure_rate and txn_count, sorted by failure_rate descending, top 5. Example: df.groupby(['bank','method']).agg(failure_rate=('status', lambda s: round((s == 'failed').mean() * 100, 1)), txn_count=('status', 'size')).sort_values('failure_rate', ascending=False).head(5): UNANSWERABLE
 
 Question: {question}"""
     if previous and error:
@@ -82,6 +84,7 @@ def explain(question, result):
 Result: {result}
 
 Answer in 1-2 plain sentences using ONLY this result. Do not guess causes.
+State clearly whether the figure is a failure rate (%) or a count.
 If the result is based on a small number of transactions, say the sample is small."""
     return call_model(prompt)
 
