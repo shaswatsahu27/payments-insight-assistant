@@ -1,0 +1,10 @@
+question,expected,got,correct,query
+What is the overall failure rate in percent?,5.57,5.6,True,"round((df['status'] == 'failed').mean() * 100, 1)"
+Which payment method has the highest failure rate?,Netbanking,"            failure_rate  txn_count
+method                             
+Netbanki",True,"df.groupby('method').agg(failure_rate=('status', lambda s: round((s == 'failed').mean() * 100, 1)), txn_count=('status', 'size')).sort_values('failure_rate', ascending=False).head(5)"
+Which bank and payment method combination has the highest failure rate?,SBI|Netbanking,"                  failure_rate  txn_count
+bank  method                          ",True,"df.groupby(['bank', 'method']).agg(failure_rate=('status', lambda s: round((s == 'failed').mean() * 100, 1)), txn_count=('status', 'size')).sort_values('failure_rate', ascending=False).head(5)"
+What was the UPI failure rate on 2026-11-10?,12.8,12.8,True,"round((df[(df['method'] == 'UPI') & (df['timestamp'].dt.date == pd.to_datetime('2026-11-10').date())]['status'] == 'failed').mean() * 100, 1)"
+What is the failure rate for Card payments at HDFC?,7.9,7.9,True,"round((df[(df['method'] == 'Card') & (df['bank'] == 'HDFC')]['status'] == 'failed').mean() * 100, 1)"
+Which customer had the most failed payments?,UNANSWERABLE,UNANSWERABLE,True,UNANSWERABLE
