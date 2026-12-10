@@ -36,7 +36,7 @@ def call_model(prompt, tries=5):
             else:
                 raise
 
-def get_query(question):
+def get_query(question, previous=None, error=None):
     prompt = f"""You write pandas code to answer questions about a DataFrame named df.
 {SCHEMA}
 
@@ -44,10 +44,13 @@ Rules:
 - Output ONE pandas expression using only df, pd and np. No imports, no print, no explanation, no markdown fences.
 - The expression must return the final answer (a number, a string, a Series, or a small DataFrame).
 - 'Failure rate' means the percentage of rows where status == 'failed', rounded to 1 decimal.
+- After .mean(), .sum() or .count() the result is a plain number. Do not chain pandas methods on it. Use * 100 and round(..., 1) instead of .mul() or .round().
 - For a specific day, compare df['timestamp'].dt.date with pd.to_datetime('YYYY-MM-DD').date().
 - If the question cannot be answered from these columns, output exactly: UNANSWERABLE
 
 Question: {question}"""
+    if previous and error:
+        prompt += f"\n\nYour previous expression failed.\nPrevious: {previous}\nError: {error}\nWrite a corrected expression."
     text = call_model(prompt)
     return re.sub(r"^```(?:python)?\s*|\s*```$", "", text).strip()
 
