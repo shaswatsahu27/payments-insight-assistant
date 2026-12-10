@@ -5,7 +5,7 @@ import streamlit as st
 from google import genai
 
 MODEL = "gemini-3.5-flash-lite"   # change here if Google retires it
-MAX_QUESTIONS = 10                # per visitor session, to protect the free quota
+MAX_QUESTIONS = 15                # per visitor session, to protect the free quota
 
 SCHEMA = """DataFrame `df` columns:
 - txn_id (text), timestamp (datetime), amount (float, in rupees)
@@ -36,19 +36,39 @@ def call_model(prompt, tries=5):
             else:
                 raise
 
+import re, ast
+import numpy as np
+
+SCHEMA = """DataFrame `df` columns:
+- txn_id (text), timestamp (datetime), amount (float, in rupees)
+- method (UPI, Card, Netbanking, Wallet), bank (HDFC, SBI, ICICI, Axis, Kotak, PNB)
+- status ('success' or 'failed')
+- failure_reason (text; '-' when the payment succeeded)"""
+
 def get_query(question, previous=None, error=None):
     prompt = f"""You write pandas code to answer questions about a DataFrame named df.
 {SCHEMA}
 
 Rules:
 - Output ONE pandas expression using only df, pd and np. No imports, no print, no explanation, no markdown fences.
-- The expression must return the final answer (a number, a string, a Series, or a small DataFrame).
 - 'Failure rate' means the percentage of rows where status == 'failed', rounded to 1 decimal.
-- After .mean(), .sum() or .count() the result is a plain number. Do not chain pandas methods on it. Use * 100 and round(..., 1) instead of .mul() or .round().
-- For a specific day, compare df['timestamp'].dt.date with pd.to_datetime('YYYY-MM-DD').date().
-- If the question cannot be answered from these columns, output exactly.
-- Phrases like "fails the most", "highest failure", "worst" or "most reliable" mean the highest or lowest failure RATE (percentage), not the number of failures, unless the question says "number of", "count" or "how many".
-- When ranking groups, return a DataFrame with columns failure_rate and txn_count, sorted by failure_rate descending, top 5. Example: df.groupby(['bank','method']).agg(failure_rate=('status', lambda s: round((s == 'failed').mean() * 100, 1)), txn_count=('status', 'size')).sort_values('failure_rate', ascending=False).head(5): UNANSWERABLE
+- "Fails the most", "highest failure", "worst" or "most reliable" mean the highest or lowest failure RATE, not the number of failures. Only use counts if the question says "how many", "number of" or "count".
+- After .mean(), .sum() or .count() the result is a plain number. Do not chain pandas methods on it.
+- Output UNANSWERABLE only if the question needs information that is not in these columns (for example customers, cities, devices or refunds). Any question about bank, method, status, amount, failure reason or time IS answerable.
+- "Most failed payments", "number of failures" and "how many failed" mean a COUNT of rows with status == 'failed'.
+
+Examples:
+Question: Which payment method has the highest failure rate?
+df.groupby('method').agg(failure_rate=('status', lambda s: round((s == 'failed').mean() * 100, 1)), txn_count=('status', 'size')).sort_values('failure_rate', ascending=False).head(5)
+
+Question: How many failed payments were there at HDFC?
+len(df[(df['bank'] == 'HDFC') & (df['status'] == 'failed')])
+
+Question: What was the failure rate for Card payments at ICICI?
+round((df[(df['method'] == 'Card') & (df['bank'] == 'ICICI')]['status'] == 'failed').mean() * 100, 1)
+
+Question: Which bank has the most failed payments?
+df[df['status'] == 'failed']['bank'].value_counts().head(5)
 
 Question: {question}"""
     if previous and error:
